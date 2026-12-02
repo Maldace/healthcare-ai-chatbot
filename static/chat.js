@@ -3,6 +3,7 @@ let currentRoom = 'General';
 let username = document.getElementById('username').textContent;
 let roomMessages = {};
 
+
 socket.on('connect', () => {
 	joinRoom('General');
 	highlightActiveRoom('General');
@@ -233,8 +234,95 @@ socket.on("new_chat", function(data) {
 	console.log("Đã nhận chat mới");
 });
 
-// socket.on("login_error", function(data){
-// 	const errorMessage = document.getElementById("errorMessage")
-// 	const content = document.createTextNode(data.msg)
-// 	errorMessage.appendChild(content)
-// })
+class SpeechToText {
+	constructor() {
+		this.recognition = null;
+		this.isListening = false;
+		this.initializeRecognition();
+		this.setupEventListeners();
+	}
+
+	initializeRecognition() {
+		// Check for browser support
+		const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+		
+		if (!SpeechRecognition) {
+			document.getElementById('message').innerHTML = 
+				'? Speech recognition not supported in this browser.';
+			return;
+		}
+
+		this.recognition = new SpeechRecognition();
+		
+		// Configure recognition settings
+		this.recognition.continuous = true;
+		this.recognition.interimResults = true;
+		this.recognition.lang = 'vi-VN';
+		
+		this.setupRecognitionEvents();
+	}
+
+	setupRecognitionEvents() {
+		this.recognition.onstart = () => {
+			this.isListening = true;
+		};
+
+		this.recognition.onresult = (event) => {
+			let finalTranscript = '';
+			let interimTranscript = '';
+
+			for (let i = event.resultIndex; i < event.results.length; i++) {
+				const transcript = event.results[i][0].transcript;
+				
+				if (event.results[i].isFinal) {
+					finalTranscript += transcript;
+				} else {
+					interimTranscript += transcript;
+				}
+			}
+			document.getElementById('message').value = 
+				finalTranscript + interimTranscript;
+			// this.stopListening();
+		};
+
+		this.recognition.onerror = (event) => {
+			console.error('Speech recognition error:', event.error);
+			document.getElementById('message').textContent = 
+				'? Error: ' + event.error;
+			this.stopListening();
+		};
+
+		this.recognition.onend = () => {
+			this.stopListening();
+		};
+	}
+
+	setupEventListeners() {
+		document.getElementById('microphone').addEventListener('click', () => {
+			if (!this.isListening){
+				this.startListening()
+			}
+			else{
+				this.stopListening()
+			}
+		});
+	}
+
+	startListening() {
+		if (this.recognition && !this.isListening) {
+			this.recognition.start();
+			
+		}
+		this.isListening = true
+	}
+
+	stopListening() {
+		
+		if (this.recognition && this.isListening) {
+			this.recognition.stop();
+		}
+		
+		this.isListening = false;
+	}
+}
+const speechToText = new SpeechToText();

@@ -15,7 +15,9 @@ from sentence_transformers import CrossEncoder
 import numpy as np
 import json
 import re
-import time
+import torch
+import gc
+import time 
 
 with open('document.txt', encoding='utf-8') as f:
     text = f.read()
@@ -41,12 +43,11 @@ vectorstore = FAISS.load_local(
 
 llm = ChatOllama(
     model="qwen3:4b-instruct",
-    num_ctx=1024,
-    num_predict=256,
+    num_ctx=2048,
+    num_predict=512,
     temperature=0,
     reasoning = False,
-    keep_alive='30m',
-    num_gpu=0
+    keep_alive='30m'
 )
 
 # chat = HuggingFaceEndpoint(
@@ -65,7 +66,8 @@ reranking_model = CrossEncoder(
     Hãy sắp xếp các cặp câu hỏi và tài liệu được đưa theo thứ tự giảm dần, ưu tiên tài liệu liên quan nhất đến câu hỏi.
     """},
     default_prompt_name='instruction',
-    device='cuda'       
+    device='cuda',
+    max_length= 128      
     )
 
 def prompt_chat(x, y):
@@ -77,10 +79,10 @@ def prompt_chat(x, y):
 
 def retriever():
     bm25_retriever = BM25Retriever.from_documents(chunks)
-    bm25_retriever.k = 100
+    bm25_retriever.k = 250
     vectorstore_retriever = vectorstore.as_retriever(
         search_type = 'similarity',
-        search_kwargs = {'k':100}
+        search_kwargs = {'k':500}
     )
     retrievers = EnsembleRetriever(
         retrievers = [bm25_retriever, vectorstore_retriever],
@@ -108,11 +110,16 @@ def get_answer(question):
         "Báo cáo kết quả đối chiếu từ hệ thống Python:\n{context}\n\n"
         "Câu hỏi gốc của người dùng: {question}"
     )
+    start = time.perf_counter()
     docs = retriever().invoke(question)
+    print(f"Retrieval: {time.perf_counter() - start:.2f}s") 
 
+    start = time.perf_counter() 
     pairs = [(question, doc.page_content) for doc in docs]
-    score = reranking_model.predict(pairs)
+    score = reranking_model.predict(pairs, batch_size=4)
+    print(f"Reranking: {time.perf_counter() - start:.2f}s")
 
+    start = time.perf_counter()  
     rag_chain = (
         {'context':lambda _: format_docs([docs[np.where(score==np.max(score))[0][0]]]), 'question': RunnablePassthrough()}
         | prompt_chat(system_instruction, human_instruction)
@@ -125,6 +132,7 @@ def get_answer(question):
 
     print(docs[np.where(score==np.max(score))[0][0]])
     answer = rag_chain.invoke(question)
+    print(f"LLM: {time.perf_counter() - start:.2f}s")
     return answer
 
 store = {}
@@ -146,19 +154,20 @@ def get_by_session_id(chat: str, user: str)-> BaseChatMessageHistory:
 
 def chat(question, chat, user):
     # start = time.time()
+    gc.collect()
+    torch.cuda.empty_cache()
+    start = time.perf_counter()
     prompt_text =(
     """
-    Bạn là hệ thống viết lại câu hỏi về y tế dựa trên lịch sử trò chuyện.
+    SYSTEM:
+    
+    Hãy viết lại một câu hỏi độc lập từ câu hỏi mới nhất của người dùng bằng tiếng Việt. Không bao giờ trả lời câu hỏi. Đầu ra chỉ được là JSON.
 
-    **NHIỆM VỤ:**
-
-    Tạo một câu hỏi độc lập từ câu hỏi mới nhất của người dùng bằng tiếng Việt.
-
-    **QUY TẮC BẮT BUỘC:**
+    QUY TẮC BẮT BUỘC:
 
     1. Trước tiên, xác định câu hỏi mới nhất có liên quan đến lĩnh vực y tế hay không.
-
-    2. Nếu câu hỏi liên quan đến y tế, tiếp tục thực hiện nhiệm vụ viết lại câu hỏi. Không được kết luận câu hỏi không liên quan đến y tế chỉ vì nó không đề cập đến chủ đề trong lịch sử trò chuyện.
+    
+    2. Nếu câu hỏi liên quan, tiếp tục thực hiện nhiệm vụ viết lại câu hỏi. Không được kết luận câu hỏi không liên quan chỉ vì nó không đề cập đến chủ đề trong lịch sử trò chuyện.
 
     3. Đọc lịch sử để xác định chủ đề hoặc đối tượng mà người dùng đang đề cập đến.
 
@@ -166,21 +175,21 @@ def chat(question, chat, user):
 
     5. Ưu tiên đối tượng được người dùng hỏi đến trong các lượt hội thoại trước đó.
 
-    6. TUYỆT ĐỐI KHÔNG tự tạo tên bệnh hoặc đối tượng không xuất hiện trong lịch sử.
+    6. TUYỆT ĐỐI KHÔNG tự tạo đối tượng không xuất hiện trong lịch sử.
 
     7. Không sử dụng kiến thức bên ngoài để suy đoán đối tượng mà người dùng đang đề cập.
 
     8. Nếu không xác định chắc chắn đối tượng được nhắc đến, hãy giữ nguyên câu hỏi ban đầu.
 
-    9. Nếu câu hỏi đề cập đến một bệnh hoặc chủ đề y tế mới, không phụ thuộc vào lịch sử trò chuyện, hãy giữ nguyên câu hỏi ban đầu.
+    9. Nếu câu hỏi đề cập đến chủ đề mới, không phụ thuộc vào lịch sử trò chuyện, hãy giữ nguyên câu hỏi ban đầu.
+    
+    10. TUYỆT ĐỐI KHÔNG trả lời câu hỏi của người dùng, KHÔNG giải thích gì thêm.
+    
+    11. Nếu câu hỏi không liên quan, trả lời chính xác: "Câu hỏi không liên quan đến y tế".
 
-    10. Giữ nguyên mục đích và ý nghĩa câu hỏi. Không trả lời câu hỏi.
+    ĐỊNH DẠNG ĐẦU RA:
 
-    11. Nếu câu hỏi không liên quan đến y tế, trả lời chính xác: Câu hỏi không liên quan đến y tế.
-
-    **ĐẦU RA:**
-
-    Chỉ trả về câu hỏi được viết lại hoặc chuỗi "Câu hỏi không liên quan đến y tế". Không giải thích thêm.
+    {{"rewritten_question": "..."}}
     """    
     )
     
@@ -227,14 +236,14 @@ def chat(question, chat, user):
     # ask_diseases =json.loads((llm.invoke(messages)).content)
     # if ask_diseases == 'Câu hỏi không liên quan đến y tế':
     #     return ask_diseases
-    if (re.search(r"\bbị bệnh\b", question) or (re.search(r"\bbị\b", question) and re.search(r"\bbệnh gì\b", question)) or re.search(r"\bbị gì\b", question)):
+    if (re.search(r"\bbị bệnh gì\b", question) or (re.search(r"\bbị\b", question) and re.search(r"\bbệnh gì\b", question)) or re.search(r"\bbị gì\b", question)):
         ask_diseases =json.loads((llm.invoke(messages)).content)
         if len(ask_diseases) < 3:
             return 'Không đủ dữ kiện để kết luận, vui lòng cung cấp từ 3 triệu chứng trở lên'
         else:
             return get_answer(question)
             # return len(ask_diseases)
-    # return question
+    
     prompt = ChatPromptTemplate.from_messages([
         ("system", prompt_text),
         MessagesPlaceholder(variable_name="history"),
@@ -272,30 +281,35 @@ def chat(question, chat, user):
         ],
     )
     
-    # return(chain_with_history.invoke({'question':question}, config = {"configurable": { "chat": chat, "user": user}}))
-    # return(chain_with_history.invoke({'question':question}, config = {"configurable": { "session_id": "foo"}}))
+    # print(chain_with_history.invoke({'question':question}, config = {"configurable": { "chat": chat, "user": user}}))
     rewrite_question = chain_with_history.invoke({'question':question}, config = {"configurable": {"chat": chat, "user": user}})
+    data = json.loads(rewrite_question)
+    rewritten = data.get("rewritten_question", "").strip()
+    print(rewritten)
+    # print (rewrite_question)
     # time.sleep(1)
     # end = time.time()
 
     # print(f"Total runtime of the program is {end - start} seconds")
-    if rewrite_question == 'Câu hỏi không liên quan đến y tế.':
-        return rewrite_question
-    return get_answer(rewrite_question)
+    # if rewrite_question == 'Câu hỏi không liên quan đến y tế.':
+    #     return rewrite_question
+    # print(f"Rewrite: {time.perf_counter() - start:.2f}s") 
+    # return get_answer(rewrite_question)
 
 
 
-# print(chat('ù tai có triệu chứng gì', 'test', 'Minh'))
+chat('ù tai có triệu chứng gì', '123', 'Phuc')
 
 # import time
 
 # start = time.time()
 
 
-# print(chat('bệnh đó có triệu chứng gì', 'test', 'Minh'))
+# chat('bệnh đó có nguyên nhân gì', '123', 'Phuc')
 
 # time.sleep(1)
 # end = time.time()
 
 # print(f"Total runtime of the program is {end - start} seconds")
-# print(chat('bệnh trĩ là gì', '123', 'Phuc'))
+# chat('ai là người tìm ra châu mỹ', '123', 'Phuc')
+# print(store)

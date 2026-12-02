@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Speech to Text Converter</title>
+    <style>
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 0;
+        }
+        .btn:hover {
+            background: #0056b3;
+        }
+        .status {
+            color: #28a745;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .result {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            min-height: 50px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Speech to Text Converter</h1>
+        <button id="startBtn" class="btn">? Start Speaking</button>
+        <button id="stopBtn" class="btn" disabled>?? Stop</button>
+        <div id="status" class="status"></div>
+        <div id="result" class="result">
+            Click "Start Speaking" and speak into your microphone...
+        </div>
+    </div>
+
+    <script>
+        class SpeechToText {
+            constructor() {
+                this.recognition = null;
+                this.isListening = false;
+                this.initializeRecognition();
+                this.setupEventListeners();
+            }
+
+            initializeRecognition() {
+                // Check for browser support
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                
+                if (!SpeechRecognition) {
+                    document.getElementById('result').innerHTML = 
+                        '? Speech recognition not supported in this browser.';
+                    return;
+                }
+
+                this.recognition = new SpeechRecognition();
+                
+                // Configure recognition settings
+                this.recognition.continuous = true;
+                this.recognition.interimResults = true;
+                this.recognition.lang = 'vi-VN';
+                
+                this.setupRecognitionEvents();
+            }
+
+            setupRecognitionEvents() {
+                this.recognition.onstart = () => {
+                    this.isListening = true;
+                    document.getElementById('status').textContent = '? Listening...';
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = false;
+                };
+
+                this.recognition.onresult = (event) => {
+                    let finalTranscript = '';
+                    let interimTranscript = '';
+
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const transcript = event.results[i][0].transcript;
+                        
+                        if (event.results[i].isFinal) {
+                            finalTranscript += transcript;
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+                    console.log(interimTranscript)
+                    document.getElementById('result').innerHTML = 
+                        finalTranscript + '<span style="color: #666;">' + interimTranscript + '</span>';
+                };
+
+                this.recognition.onerror = (event) => {
+                    console.error('Speech recognition error:', event.error);
+                    document.getElementById('status').textContent = 
+                        '? Error: ' + event.error;
+                    this.stopListening();
+                };
+
+                this.recognition.onend = () => {
+                    this.stopListening();
+                };
+            }
+
+            setupEventListeners() {
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    this.startListening();
+                });
+
+                document.getElementById('stopBtn').addEventListener('click', () => {
+                    this.stopListening();
+                });
+            }
+
+            startListening() {
+                if (this.recognition && !this.isListening) {
+                    this.recognition.start();
+                }
+            }
+
+            stopListening() {
+                if (this.recognition && this.isListening) {
+                    this.recognition.stop();
+                }
+                
+                this.isListening = false;
+                document.getElementById('status').textContent = '? Ready';
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+            }
+        }
+
+        // Initialize the speech-to-text converter
+        const speechToText = new SpeechToText();
+    </script>
+</body>
+</html>
