@@ -14,6 +14,8 @@ import pyodbc
 
 from gtts import gTTS
 
+import time
+
 import chatbot
 
 logging.basicConfig(
@@ -267,6 +269,7 @@ def on_leave(data: dict):
 @socketio.on('message')
 def handle_message(data: dict):
     try:
+        start = time.perf_counter()
         username = session['username']
         room = data.get('room', 'General')
         msg_type = data.get('type', 'message')
@@ -302,6 +305,7 @@ def handle_message(data: dict):
                 f.write(f'Bot:{bot_answer}\n')    
             
             logger.info(f"Message sent in {room} by {username}")
+            print(f"Get message: {time.perf_counter() - start:.2f}s") 
     
     except Exception as e:
         logger.error(f"Message handling error: {str(e)}")
