@@ -48,7 +48,8 @@ socketio = SocketIO(
     app,
     cors_allowed_origins=app.config['CORS_ORIGINS'],
     logger=True,
-    engineio_logger=True
+    engineio_logger=True,
+    async_mode="threading"
 )
 
 active_users: Dict[str, dict] = {}
@@ -157,10 +158,10 @@ Bot:So, enjoy!!
                     """
                     with open(f"../chatbot_ai_user_and_history/user_and_history/{username}/General.txt", "a", encoding="utf-8") as f:
                         f.write(general)
-                    flash('Đăng ký tài khoản thành công. Vui lòng đăng nhập để sử dụng dịch vụ')
+                    flash('Đăng ký tài khoản thành công. Vui lòng đăng nhập để sử dụng dịch vụ.')
                     return redirect('/')
                 else:
-                    flash('Tên tài khoản đã được sử dụng. Vui lòng chọn tên khác')
+                    flash('Tên tài khoản đã được sử dụng. Vui lòng chọn tên khác.')
             else:
                 flash('Mật khẩu nhập lại không đúng. Vui lòng thử lại!')
             return render_template('register.html')
@@ -195,9 +196,9 @@ def disconnect():
             username = active_users[request.sid]['username']
             del active_users[request.sid]
             
-            emit('active_users', {
-                'users': [user['username'] for user in active_users.values()]
-            }, broadcast=True)
+            # emit('active_users', {
+            #     'users': [user['username'] for user in active_users.values()]
+            # }, broadcast=True)
             
             logger.info(f"User disconnected: {username}")
     
@@ -272,7 +273,6 @@ def handle_message(data: dict):
         start = time.perf_counter()
         username = session['username']
         room = data.get('room', 'General')
-        msg_type = data.get('type', 'message')
         message = data.get('msg', '').strip()
         
         if not message:
@@ -344,9 +344,11 @@ def create_chat(data):
     try:
         room = data['roomName']
         username = session['username']
-        with open(f"../chatbot_ai_user_and_history/user_and_history/{username}/{room}.txt", "x", encoding="utf-8"):
-            pass
-
+        path = f'../chatbot_ai_user_and_history/user_and_history/{username}/{room}.txt'
+        if os.path.isfile(path):
+            emit("deny_create_chat", {})
+            return
+        
         emit(
             "new_chat",
             {
@@ -376,12 +378,20 @@ def delete_room(data):
     except Exception as e:
         logger.error(f"Delete room error: {str(e)}")
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
+# if __name__ == '__main__':
+#     port = int(os.environ.get('PORT', 5000))
+#     socketio.run(
+#         app,
+#         host='0.0.0.0',
+#         port=port,
+#         debug=app.config['DEBUG'],
+#         use_reloader=app.config['DEBUG']
+# )
+if __name__ == "__main__":
     socketio.run(
         app,
-        host='0.0.0.0',
-        port=port,
-        debug=app.config['DEBUG'],
-        use_reloader=app.config['DEBUG']
+        host="127.0.0.1",
+        port=5000,
+        debug=False,
+        allow_unsafe_werkzeug=True 
     )

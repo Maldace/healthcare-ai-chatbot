@@ -50,7 +50,9 @@ llm = ChatOllama(
     num_predict=1024,
     temperature=0,
     reasoning = False,
-    keep_alive='30m'
+    keep_alive='30m',
+    num_gpu=99,
+    base_url="http://127.0.0.1:11434"
 )
 
 device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
@@ -69,7 +71,7 @@ reranking_model = CrossEncoder(
     """},
     default_prompt_name='instruction',
     device='cuda',
-    max_length= 128
+    # max_length= 128
     )
 
 def prompt_chat(x, y):
@@ -84,7 +86,7 @@ def retriever():
     bm25_retriever.k = 30
     vectorstore_retriever = vectorstore.as_retriever(
         search_type = 'similarity',
-        search_kwargs = {'k':50}
+        search_kwargs = {'k':30}
     )
     retrievers = EnsembleRetriever(
         retrievers = [bm25_retriever, vectorstore_retriever],
@@ -299,58 +301,60 @@ def chat(question, chat, user):
         else:
             return get_answer(question)
     
-    with open(f"../chatbot_ai_user_and_history/user_and_history/{user}/{chat}.txt", "r", encoding="utf-8") as f:
-        content = f.read()
-    chat_history = re.split(r'(?i)(?=\b(?:user|bot):)', content, flags=re.MULTILINE)
-    chat_history = [item.strip() for item in chat_history if item.strip()]
-    
-    # prompt = ChatPromptTemplate.from_messages([
-    #     ("system", prompt_text),
-    #     ("human", "Lịch sử:\n{history}\n Câu hỏi mới nhất\n{question}"),
-    # ])
-    
-    chain = (
-        prompt_chat(prompt_text, "Lịch sử:\n{history}\n Câu hỏi mới nhất\n{question}")
-        | llm
-        | StrOutputParser()
-    )
-    
-    # chain_with_history = RunnableWithMessageHistory(
-    #     chain,
-    #     get_by_session_id,
-    #     input_messages_key="question",
-    #     history_messages_key="history",
-    #     history_factory_config=[
-    #         ConfigurableFieldSpec(
-    #             id="chat",
-    #             annotation=str,
-    #             name="Chat name",
-    #             description="Unique identifier for the chat.",
-    #             default="",
-    #             is_shared=True,
-    #         ),
-    #         ConfigurableFieldSpec(
-    #             id="user",
-    #             annotation=str,
-    #             name="Username",
-    #             description="Unique identifier for the user.",
-    #             default="",
-    #             is_shared=True,
-    #         ),
-    #     ],
-    # )
-    
-    # print(chain_with_history.invoke({'question':question}, config = {"configurable": { "chat": chat, "user": user}}))
-    # rewrite_question = chain_with_history.invoke({'question':question}, config = {"configurable": {"chat": chat, "user": user}})
-    rewrite_question = chain.invoke({"history":chat_history, "question": question})
-    data = json.loads(rewrite_question)
-    rewritten = data.get("rewritten_question", "").strip()
-    print (rewritten)
-    # time.sleep(1)
-    # end = time.time()
+    if (re.search(r"\bbệnh này\b", question)) or  (re.search(r"\bbệnh đó\b", question)) or  (re.search(r"\bnó\b", question)):
+        with open(f"../chatbot_ai_user_and_history/user_and_history/{user}/{chat}.txt", "r", encoding="utf-8") as f:
+            content = f.read()
+        chat_history = re.split(r'(?i)(?=\b(?:user|bot):)', content, flags=re.MULTILINE)
+        chat_history = [item.strip() for item in chat_history if item.strip()]
+        
+        # prompt = ChatPromptTemplate.from_messages([
+        #     ("system", prompt_text),
+        #     ("human", "Lịch sử:\n{history}\n Câu hỏi mới nhất\n{question}"),
+        # ])
+        
+        chain = (
+            prompt_chat(prompt_text, "Lịch sử:\n{history}\n Câu hỏi mới nhất\n{question}")
+            | llm
+            | StrOutputParser()
+        )
+        
+        # chain_with_history = RunnableWithMessageHistory(
+        #     chain,
+        #     get_by_session_id,
+        #     input_messages_key="question",
+        #     history_messages_key="history",
+        #     history_factory_config=[
+        #         ConfigurableFieldSpec(
+        #             id="chat",
+        #             annotation=str,
+        #             name="Chat name",
+        #             description="Unique identifier for the chat.",
+        #             default="",
+        #             is_shared=True,
+        #         ),
+        #         ConfigurableFieldSpec(
+        #             id="user",
+        #             annotation=str,
+        #             name="Username",
+        #             description="Unique identifier for the user.",
+        #             default="",
+        #             is_shared=True,
+        #         ),
+        #     ],
+        # )
+        
+        # print(chain_with_history.invoke({'question':question}, config = {"configurable": { "chat": chat, "user": user}}))
+        # rewrite_question = chain_with_history.invoke({'question':question}, config = {"configurable": {"chat": chat, "user": user}})
+        rewrite_question = chain.invoke({"history":chat_history, "question": question})
+        data = json.loads(rewrite_question)
+        rewritten = data.get("rewritten_question", "").strip()
+        print (rewritten)
+        # time.sleep(1)
+        # end = time.time()
 
-    # print(f"Total runtime of the program is {end - start} seconds")
-    return get_answer(rewritten)
+        # print(f"Total runtime of the program is {end - start} seconds")
+        return get_answer(rewritten)
+    return get_answer(question)
 
 
 # chat('ù tai có triệu chứng gì', '123', 'Phuc')

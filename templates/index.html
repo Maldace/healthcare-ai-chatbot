@@ -35,6 +35,10 @@
 						<button onclick="createNewChat()">Create</button>
 						<button onclick="document.getElementById('dialog').close()">Cancel</button>
 					</dialog>
+					<dialog id="deny-new-chat-dialog">
+						<h3>Chat exist</h3> <br> <br> <br>
+						<button onclick="document.getElementById('deny-new-chat-dialog').close()">Cancel</button>
+					</dialog>
 					</div>
 				</div>
 					{% for room in rooms %}

@@ -196,6 +196,9 @@ function deleteRoom(){
 	location.reload()
 }
 
+socket.on("deny_create_chat", function(data) {
+	document.getElementById('deny-new-chat-dialog').showModal()
+})
 
 socket.on("new_chat", function(data) {
 

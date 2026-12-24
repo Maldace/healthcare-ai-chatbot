@@ -159,8 +159,8 @@ def critical_hallucination_detection(nli_model, tokenizer, llm, premise, hypothe
         | llm
         | StrOutputParser()
     )
-    p_sentences = chain.invoke({"text" : premise})
-    p_data = json.loads(p_sentences)
+    # p_sentences = chain.invoke({"text" : premise})
+    # p_data = json.loads(p_sentences)
 
     h_sentences = chain.invoke({"text" : hypothesis})
     h_data_load = json.loads(h_sentences)
@@ -172,16 +172,23 @@ def critical_hallucination_detection(nli_model, tokenizer, llm, premise, hypothe
             h_disclaimer.append(h)
             continue
         h_data.append(h)
-    entailment_point_matrix = np.empty((len(h_data), len(p_data.get("ideas", ""))))
+    # entailment_point_matrix = np.empty((len(h_data), len(p_data.get("ideas", ""))))
+    entailment_point_matrix = np.empty((len(h_data), 1))
     
     for i, h in enumerate(h_data):
-        for j, p in enumerate(p_data.get("ideas", "")):
-            input = tokenizer(p.strip(), h.strip(), truncation=True, return_tensors="pt", max_length=2048)
-            output = nli_model(input["input_ids"].to(device))
-            prediction = torch.softmax(output["logits"][0], -1).tolist()
-            label_names = ["entailment", "not_entailment"]
-            prediction = {name: round(float(pred) * 100, 1) for pred, name in zip(prediction, label_names)}
-            entailment_point_matrix[i][j]=prediction['entailment']
+        input = tokenizer(premise.page_content, h.strip(), truncation=True, return_tensors="pt", max_length=2048)
+        output = nli_model(input["input_ids"].to(device))
+        prediction = torch.softmax(output["logits"][0], -1).tolist()
+        label_names = ["entailment", "not_entailment"]
+        prediction = {name: round(float(pred) * 100, 1) for pred, name in zip(prediction, label_names)}
+        entailment_point_matrix[i][0]=prediction['entailment']
+        # for j, p in enumerate(p_data.get("ideas", "")):
+        #     input = tokenizer(p.strip(), h.strip(), truncation=True, return_tensors="pt", max_length=2048)
+        #     output = nli_model(input["input_ids"].to(device))
+        #     prediction = torch.softmax(output["logits"][0], -1).tolist()
+        #     label_names = ["entailment", "not_entailment"]
+        #     prediction = {name: round(float(pred) * 100, 1) for pred, name in zip(prediction, label_names)}
+        #     entailment_point_matrix[i][j]=prediction['entailment']
     
     answer = []
     for i, scores in enumerate(entailment_point_matrix):
