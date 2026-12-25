@@ -23,8 +23,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, tunnel-host]
     env:
-      APP_DIR: /opt/healthcare-rag
-      APP_URL: https://medrag.example.com
+      APP_DIR: D:\chatbot ai
+      APP_URL: https://chatbot.myragchabotproject.site/
     steps:
       - name: Sync repository
         run: |
