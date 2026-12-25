@@ -1,10 +1,16 @@
-from langchain_core.prompts import ChatPromptTemplate, SystemMessagePromptTemplate, HumanMessagePromptTemplate
-from langchain_core.output_parsers import StrOutputParser
+import collections
 import json
 import re
+
 import numpy as np
 import torch
-import collections
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import (
+    ChatPromptTemplate,
+    HumanMessagePromptTemplate,
+    SystemMessagePromptTemplate,
+)
+
 
 def prompt_chat(x, y):
     prompt = ChatPromptTemplate.from_messages([

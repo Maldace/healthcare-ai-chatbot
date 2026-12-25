@@ -1,25 +1,25 @@
-from langchain_text_splitters import MarkdownHeaderTextSplitter
-from langchain_huggingface.embeddings import HuggingFaceEmbeddings
-from langchain_classic.vectorstores import FAISS
-from langchain_ollama import ChatOllama
-from langchain_community.retrievers import BM25Retriever
-from langchain_classic.retrievers import EnsembleRetriever
-from langchain_core.prompts import ChatPromptTemplate, SystemMessagePromptTemplate, HumanMessagePromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables.passthrough import RunnablePassthrough
-from langchain_core.chat_history import InMemoryChatMessageHistory, BaseChatMessageHistory
-from langchain_core.runnables import ConfigurableFieldSpec
-from langchain_core.runnables.history import RunnableWithMessageHistory
-from langchain_core.messages import HumanMessage, AIMessage
-from sentence_transformers import CrossEncoder
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-import torch
-import numpy as np
+import gc
 import json
 import re
+
+import numpy as np
 import torch
-import gc
-import time 
+from langchain_classic.retrievers import EnsembleRetriever
+from langchain_classic.vectorstores import FAISS
+from langchain_community.retrievers import BM25Retriever
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import (
+    ChatPromptTemplate,
+    HumanMessagePromptTemplate,
+    SystemMessagePromptTemplate,
+)
+from langchain_core.runnables.passthrough import RunnablePassthrough
+from langchain_huggingface.embeddings import HuggingFaceEmbeddings
+from langchain_ollama import ChatOllama
+from langchain_text_splitters import MarkdownHeaderTextSplitter
+from sentence_transformers import CrossEncoder
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
 import medical_safety
 
 with open('document.txt', encoding='utf-8') as f:
@@ -179,7 +179,7 @@ def get_answer(question):
 def chat(question, chat, user):
     gc.collect()
     torch.cuda.empty_cache()
-    start = time.perf_counter()
+    # start = time.perf_counter()
     prompt_text =(
     """
     Bạn là hệ thống viết lại câu hỏi về y tế dựa trên lịch sử trò chuyện. Không bao giờ trả lời câu hỏi. Đầu ra phải là JSON.
@@ -282,8 +282,8 @@ def chat(question, chat, user):
         ),
         ("human", question)
     ]
-    isRedFlag = medical_safety.red_flag_detection(llm, question)
-    if isRedFlag:
+    is_red_flag = medical_safety.red_flag_detection(llm, question)
+    if is_red_flag:
         red_flag_chain = (
         prompt_chat(red_flag_promp_text, "Câu hỏi của người dùng:\n{question}\n Hãy viết lời cảnh báo cho người dùng.")
         | llm
@@ -291,8 +291,8 @@ def chat(question, chat, user):
         )
         return red_flag_chain.invoke(question)
     
-    isMedical = medical_safety.is_medical_detection(llm, question)
-    if isMedical == 'false':
+    is_medical = medical_safety.is_medical_detection(llm, question)
+    if is_medical == 'false':
         return 'Câu hỏi không liên quan đến y tế'
     if (re.search(r"\bbị bệnh gì\b", question) or (re.search(r"\bbị\b", question) and re.search(r"\bbệnh gì\b", question)) or re.search(r"\bbị gì\b", question)):
         ask_diseases =json.loads((llm.invoke(messages)).content)

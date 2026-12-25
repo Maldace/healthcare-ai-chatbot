@@ -1,13 +1,13 @@
-let socket = io();
-let currentRoom = 'General';
-let username = document.getElementById('username').textContent;
-let roomMessages = {};
+let socket = io() 
+let currentRoom = 'General' 
+let username = document.getElementById('username').textContent 
+let roomMessages = {} 
 
 
 socket.on('connect', () => {
-	joinRoom('General');
-	highlightActiveRoom('General');
-});
+	joinRoom('General') 
+	highlightActiveRoom('General') 
+}) 
 
 socket.on('message', (data) => {
 	addMessage(
@@ -16,15 +16,15 @@ socket.on('message', (data) => {
 		data.sender === username ? 'own' : 'other',
 		data.sender,
 		data.room
-	);
-});
+	) 
+}) 
 
 // socket.on('status', (data) => {
-// 	addMessage('System', data.msg, 'system');
-// });
+// 	addMessage('System', data.msg, 'system') 
+// }) 
 
 // socket.on('active_users', (data) => {
-// 	const userList = document.getElementById('active-users');
+// 	const userList = document.getElementById('active-users') 
 // 	userList.innerHTML = data.users
 // 		.map(
 // 			(user) => `
@@ -33,20 +33,20 @@ socket.on('message', (data) => {
 //             </div>
 //         `
 // 		)
-// 		.join('');
-// });
+// 		.join('') 
+// }) 
 
 function addMessage(user, message, type, sender, room) {
 	if (!roomMessages[currentRoom]) {
-		roomMessages[currentRoom] = [];
+		roomMessages[currentRoom] = [] 
 	}
-	roomMessages[currentRoom].push({ user, message, type, sender });
+	roomMessages[currentRoom].push({ user, message, type, sender }) 
 
-	const chat = document.getElementById('chat');
-	const messageDiv = document.createElement('div');
-	messageDiv.className = `message ${type}`;
-	// messageDiv.textContent = `${sender}: ${message}`;
-	messageDiv.textContent = `${message}`;
+	const chat = document.getElementById('chat') 
+	const messageDiv = document.createElement('div') 
+	messageDiv.className = `message ${type}` 
+	// messageDiv.textContent = `${sender}: ${message}` 
+	messageDiv.textContent = `${message}` 
 	chat.appendChild(messageDiv)
 	if (room != 'General'){
 		const voiceButton = document.createElement('button')
@@ -64,13 +64,13 @@ function addMessage(user, message, type, sender, room) {
 		voiceButton.appendChild(voiceIcon)
 		chat.appendChild(voiceButton)
 	}
-	chat.scrollTop = chat.scrollHeight;
+	chat.scrollTop = chat.scrollHeight 
 }
 
 let pendingVoiceIcon = null
 function createAudio(message, user, voiceIcon){
-	pendingVoiceIcon = voiceIcon; 
-	voiceIcon.className = 'fa fa-spinner fa-spin';
+	pendingVoiceIcon = voiceIcon  
+	voiceIcon.className = 'fa fa-spinner fa-spin' 
 	// console.log(user)
 	socket.emit('createAudio',{
 		msg: message,
@@ -88,87 +88,87 @@ socket.on('readMessage', function(data) {
 		currentVoiceIcon.className = 'fa fa-volume-up'
 		return
 	}
-	const audioUrl = data.filepath + '?t=' + Date.now();
+	const audioUrl = data.filepath + '?t=' + Date.now() 
 	audio = new Audio(audioUrl)
-	currentAudio = audio
+	// currentAudio = audio
 	if (currentVoiceIcon) { 
-        currentVoiceIcon.className = 'fa fa-volume-up';
+        currentVoiceIcon.className = 'fa fa-volume-up' 
     }
-	currentVoiceIcon = pendingVoiceIcon;
-    currentVoiceIcon.className = 'fa fa-stop';
+	currentVoiceIcon = pendingVoiceIcon 
+    currentVoiceIcon.className = 'fa fa-stop' 
 	audio.play()
 	audio.onended = function() {
-        currentVoiceIcon.className = 'fa fa-volume-up';
-        currentVoiceIcon = null;
-    };
+        currentVoiceIcon.className = 'fa fa-volume-up' 
+        currentVoiceIcon = null 
+    } 
 
 })
 
 function sendMessage() {
-	const input = document.getElementById('message');
-	const message = input.value.trim();
+	const input = document.getElementById('message') 
+	const message = input.value.trim() 
 
-	if (!message) return; 
+	if (!message) return  
 
 	socket.emit('message', {
 			msg: message,
 			room: currentRoom,
-		});
+		}) 
 
-	input.value = '';
-	input.focus();
+	input.value = '' 
+	input.focus() 
 }
 
 function joinRoom(room) {
-	socket.emit('leave', { room: currentRoom });
-	currentRoom = room;
-	socket.emit('join', { room });
+	socket.emit('leave', { room: currentRoom }) 
+	currentRoom = room 
+	socket.emit('join', { room }) 
 
-	highlightActiveRoom(room);
+	highlightActiveRoom(room) 
 
-	const chat = document.getElementById('chat');
-	chat.innerHTML = '';
+	const chat = document.getElementById('chat') 
+	chat.innerHTML = '' 
 
 	// if (roomMessages[room]) {
 	// 	roomMessages[room].forEach((msg) => {
-	// 		addMessage(msg.sender, msg.message, msg.type);
-	// 	});
+	// 		addMessage(msg.sender, msg.message, msg.type) 
+	// 	}) 
 	// }
 }
 
 function handleKeyPress(event) {
 	if (event.key === 'Enter' && !event.shiftKey) {
-		event.preventDefault();
-		sendMessage();
+		event.preventDefault() 
+		sendMessage() 
 	}
 }
 
-let chat;
-document.addEventListener('DOMContentLoaded', () => {
-	chat = new ChatApp();
-	if ('Notification' in window) {
-		Notification.requestPermission();
-	}
-});
+// let chat 
+// document.addEventListener('DOMContentLoaded', () => {
+// 	chat = new ChatApp() 
+// 	if ('Notification' in window) {
+// 		Notification.requestPermission() 
+// 	}
+// }) 
 
 function highlightActiveRoom(room) {
 	document.querySelectorAll('.room-item').forEach((item) => {
-		item.classList.remove('active-room');
+		item.classList.remove('active-room') 
 		if (item.textContent.trim() === room) {
-			item.classList.add('active-room');
+			item.classList.add('active-room') 
 		}
-	});
+	}) 
 }
 
 function createNewChat() {
-    let room = document.getElementById("name").value;
+    let room = document.getElementById("name").value 
     socket.emit('create_new_chat', {
 		roomName: room
-	});
-    document.getElementById("dialog").close();
-	// location.reload();
+	}) 
+    document.getElementById("dialog").close() 
+	// location.reload() 
 }
-let currentName;
+let currentName 
 function openEditDialog(room){
 	currentName = room
 	document.getElementById('edit-dialog').showModal()
@@ -177,7 +177,7 @@ function openEditDialog(room){
 
 function editRoomName(){
 	let room = currentName
-	let newName = document.getElementById("editting-name").value;
+	let newName = document.getElementById("editting-name").value 
 	socket.emit('edit-name',{
 		room: room,
 		newName: newName
@@ -202,17 +202,17 @@ socket.on("deny_create_chat", function(data) {
 
 socket.on("new_chat", function(data) {
 
-    const roomList = document.getElementById("room-list");
+    const roomList = document.getElementById("room-list") 
 
-	const container = document.createElement("div");
+	const container = document.createElement("div") 
 	container.className = "chat-contain"
 
-    const div = document.createElement("div");
-    div.className = "room-item";
-    div.textContent = data.room;
+    const div = document.createElement("div") 
+    div.className = "room-item" 
+    div.textContent = data.room 
 	div.onclick = function () {
-        joinRoom(data.room);
-    };
+        joinRoom(data.room) 
+    } 
 
 	const editButton = document.createElement("button")
 	editButton.className = "btn"
@@ -232,72 +232,72 @@ socket.on("new_chat", function(data) {
 	container.appendChild(editButton)
 	container.appendChild(deleteButton)
 
-    roomList.appendChild(container);
+    roomList.appendChild(container) 
 
-	console.log("Đã nhận chat mới");
-});
+	console.log("Đã nhận chat mới") 
+}) 
 
 class SpeechToText {
 	constructor() {
-		this.recognition = null;
-		this.isListening = false;
-		this.initializeRecognition();
-		this.setupEventListeners();
+		this.recognition = null 
+		this.isListening = false 
+		this.initializeRecognition() 
+		this.setupEventListeners() 
 	}
 
 	initializeRecognition() {
 		// Check for browser support
-		const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+		const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition 
 		
 		if (!SpeechRecognition) {
 			document.getElementById('message').innerHTML = 
-				'? Speech recognition not supported in this browser.';
-			return;
+				'? Speech recognition not supported in this browser.' 
+			return 
 		}
 
-		this.recognition = new SpeechRecognition();
+		this.recognition = new SpeechRecognition() 
 		
 		// Configure recognition settings
-		this.recognition.continuous = true;
-		this.recognition.interimResults = true;
-		this.recognition.lang = 'vi-VN';
+		this.recognition.continuous = true 
+		this.recognition.interimResults = true 
+		this.recognition.lang = 'vi-VN' 
 		
-		this.setupRecognitionEvents();
+		this.setupRecognitionEvents() 
 	}
 
 	setupRecognitionEvents() {
 		this.recognition.onstart = () => {
-			this.isListening = true;
-		};
+			this.isListening = true 
+		} 
 
 		this.recognition.onresult = (event) => {
-			let finalTranscript = '';
-			let interimTranscript = '';
+			let finalTranscript = '' 
+			let interimTranscript = '' 
 
 			for (let i = event.resultIndex; i < event.results.length; i++) {
-				const transcript = event.results[i][0].transcript;
+				const transcript = event.results[i][0].transcript
 				
 				if (event.results[i].isFinal) {
-					finalTranscript += transcript;
+					finalTranscript += transcript 
 				} else {
-					interimTranscript += transcript;
+					interimTranscript += transcript 
 				}
 			}
 			document.getElementById('message').value = 
-				finalTranscript + interimTranscript;
-			// this.stopListening();
-		};
+				finalTranscript + interimTranscript 
+			// this.stopListening() 
+		} 
 
 		this.recognition.onerror = (event) => {
-			console.error('Speech recognition error:', event.error);
+			console.error('Speech recognition error:', event.error) 
 			document.getElementById('message').textContent = 
-				'? Error: ' + event.error;
-			this.stopListening();
-		};
+				'? Error: ' + event.error 
+			this.stopListening() 
+		} 
 
 		this.recognition.onend = () => {
-			this.stopListening();
-		};
+			this.stopListening() 
+		} 
 	}
 
 	setupEventListeners() {
@@ -308,12 +308,12 @@ class SpeechToText {
 			else{
 				this.stopListening()
 			}
-		});
+		}) 
 	}
 
 	startListening() {
 		if (this.recognition && !this.isListening) {
-			this.recognition.start();
+			this.recognition.start() 
 			
 		}
 		this.isListening = true
@@ -322,10 +322,10 @@ class SpeechToText {
 	stopListening() {
 		
 		if (this.recognition && this.isListening) {
-			this.recognition.stop();
+			this.recognition.stop() 
 		}
 		
-		this.isListening = false;
+		this.isListening = false 
 	}
 }
-const speechToText = new SpeechToText();
+const speechToText = new SpeechToText() 

@@ -1,20 +1,23 @@
 # Imports here
-import os
-import re 
 import logging
-import json
+import os
+import re
+import time
 from datetime import datetime, timedelta
-from typing import Dict
-
-from flask import Flask, render_template, request, session, redirect, flash, send_from_directory
-from flask_socketio import SocketIO, emit, join_room, leave_room
-from werkzeug.middleware.proxy_fix import ProxyFix
+from dotenv import load_dotenv
 
 import pyodbc
-
+from flask import (
+    Flask,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+)
+from flask_socketio import SocketIO, emit, join_room, leave_room
 from gtts import gTTS
-
-import time
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import chatbot
 
@@ -30,9 +33,10 @@ class Config:
     DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() in ('true', '1', 't')
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*')
 
-DRIVER_NAME = 'ODBC Driver 17 for SQL Server'
-SERVER_NAME = r'LAPTOP-AEBT61JV\SQLEXPRESS'
-DATABASE_NAME = 'chatbot_db'
+load_dotenv()
+DRIVER_NAME = os.getenv("DRIVER_NAME")
+SERVER_NAME = os.getenv("SERVER_NAME")
+DATABASE_NAME = os.getenv("DATABASE_NAME")
 connection_string = f'DRIVER={DRIVER_NAME};SERVER={SERVER_NAME};DATABASE={DATABASE_NAME};Trusted_Connection=yes;'
 conn = pyodbc.connect(connection_string)
 
@@ -40,7 +44,7 @@ conn = pyodbc.connect(connection_string)
 app = Flask(__name__)
 app.config.from_object(Config)
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=7)
-app.secret_key='mysecretkey'
+app.secret_key = os.getenv("MY_SECRET_KEY")
 
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
@@ -52,7 +56,7 @@ socketio = SocketIO(
     async_mode="threading"
 )
 
-active_users: Dict[str, dict] = {}
+active_users: dict[str, dict] = {}
 
 def get_rooms(user):
 
@@ -80,7 +84,7 @@ def index():
             rooms = get_rooms(session['username'])
         )
     except Exception as e:
-        logger.error(f"Redirect index error: {str(e)}")
+        logger.error(f"Redirect index error: {e!s}")
         return render_template('login.html', error='Có lỗi, vui lòng đăng nhập lại!')
 
 # @app.route('/login')
@@ -93,17 +97,17 @@ def index():
 def login():
     try:
         if request.method == 'POST':
-            typedUsername = request.form['username']
+            typed_username = request.form['username']
             cursor = conn.cursor()
             sql = "select password from tblUser where username like ?"
-            cursor.execute(sql, (typedUsername,))
-            realPassword = cursor.fetchone()
+            cursor.execute(sql, (typed_username,))
+            real_password = cursor.fetchone()
             cursor.close()
-            if realPassword==None:
+            if real_password==None:
                 flash('Tài khoản hoặc mật khẩu không đúng. Vui lòng thử lại!')
             else:
-                typedPassword = request.form['password']
-                if typedPassword==realPassword[0]:
+                typed_password = request.form['password']
+                if typed_password==real_password[0]:
                     session['username'] = request.form['username']
                     session.permanent = True
                     return redirect('/')
@@ -111,7 +115,7 @@ def login():
                     flash('Tài khoản hoặc mật khẩu không đúng. Vui lòng thử lại!')
             return render_template('login.html')
     except Exception as e:
-        logger.error(f"Login error: {str(e)}")
+        logger.error(f"Login error: {e!s}")
         return render_template('login.html', error='Có lỗi, vui lòng đăng nhập lại!')
 
 @app.route('/logout')
@@ -120,7 +124,7 @@ def logout():
         session.pop('username', None)
         return redirect('/')
     except Exception as e:
-        logger.error(f"Logout error: {str(e)}")
+        logger.error(f"Logout error: {e!s}")
         return render_template('login.html', error='Có lỗi, vui lòng đăng nhập lại!')
 
 @app.route('/register_redirect')
@@ -128,7 +132,7 @@ def register_redirect():
     try:
         return render_template('register.html')
     except Exception as e:
-        logger.error(f"Redirect register error: {str(e)}")
+        logger.error(f"Redirect register error: {e!s}")
         return render_template('login.html', error='Có lỗi, vui lòng đăng nhập lại!')
 
 @app.route('/register', methods = ['GET', 'POST'])
@@ -143,8 +147,8 @@ def register():
                 sql = "select username from tblUser where username like ?"
                 cursor = conn.cursor()
                 cursor.execute(sql, (username,))
-                existingUser = cursor.fetchone()
-                if existingUser == None:
+                existing_user = cursor.fetchone()
+                if existing_user == None:
                     sql = 'insert into tblUser (username, password, email, phone) values (?, ?, ?, ?)'
                     cursor.execute(sql, (username, password, email, phone))
                     conn.commit()
@@ -166,7 +170,7 @@ Bot:So, enjoy!!
                 flash('Mật khẩu nhập lại không đúng. Vui lòng thử lại!')
             return render_template('register.html')
     except Exception as e:
-        logger.error(f"Register error: {str(e)}")
+        logger.error(f"Register error: {e!s}")
         return render_template('login.html', error='Có lỗi, vui lòng đăng nhập lại!')
     finally:
         cursor.close()
@@ -186,7 +190,7 @@ def connect():
         logger.info(f"User connected: {session['username']}")
     
     except Exception as e:
-        logger.error(f"Connection error: {str(e)}")
+        logger.error(f"Connection error: {e!s}")
         return False
 
 @socketio.event
@@ -203,7 +207,7 @@ def disconnect():
             logger.info(f"User disconnected: {username}")
     
     except Exception as e:
-        logger.error(f"Disconnection error: {str(e)}")
+        logger.error(f"Disconnection error: {e!s}")
 
 @socketio.on('join')
 def on_join(data: dict):
@@ -244,7 +248,7 @@ def on_join(data: dict):
         logger.info(f"User {username} joined room: {room}")
     
     except Exception as e:
-        logger.error(f"Join room error: {str(e)}")
+        logger.error(f"Join room error: {e!s}")
 
 @socketio.on('leave')
 def on_leave(data: dict):
@@ -265,7 +269,7 @@ def on_leave(data: dict):
         logger.info(f"User {username} left room: {room}")
     
     except Exception as e:
-        logger.error(f"Leave room error: {str(e)}")
+        logger.error(f"Leave room error: {e!s}")
 
 @socketio.on('message')
 def handle_message(data: dict):
@@ -308,10 +312,10 @@ def handle_message(data: dict):
             print(f"Get message: {time.perf_counter() - start:.2f}s") 
     
     except Exception as e:
-        logger.error(f"Message handling error: {str(e)}")
+        logger.error(f"Message handling error: {e!s}")
         
 @socketio.on('createAudio')
-def createAudio(data):
+def create_audio(data):
     try:
         message = data['msg']
         user = data['user']
@@ -325,7 +329,7 @@ def createAudio(data):
             'filepath': filepath
         })
     except Exception as e:
-        logger.error(f"Message reading error: {str(e)}")
+        logger.error(f"Message reading error: {e!s}")
         
 # @app.route('/audio/<user>/<filename>', methods = ['POST'])
 # def createAudio(user, filename):
@@ -357,17 +361,17 @@ def create_chat(data):
             broadcast=True
         )
     except Exception as e:
-        logger.error(f"Create chat error: {str(e)}")
+        logger.error(f"Create chat error: {e!s}")
 
 @socketio.on('edit-name')
 def edit_room_name(data):
     try:
         room = data['room']
-        newName = data['newName']
+        new_name = data['newName']
         username = session['username']
-        os.rename(f"../chatbot_ai_user_and_history/user_and_history/{username}/{room}.txt",f"../chatbot_ai_user_and_history/user_and_history/{username}/{newName}.txt")
+        os.rename(f"../chatbot_ai_user_and_history/user_and_history/{username}/{room}.txt",f"../chatbot_ai_user_and_history/user_and_history/{username}/{new_name}.txt")
     except Exception as e:
-        logger.error(f"Edit room name error: {str(e)}")
+        logger.error(f"Edit room name error: {e!s}")
 
 @socketio.on('delete')
 def delete_room(data):
@@ -376,7 +380,7 @@ def delete_room(data):
         username = session['username']
         os.remove(f"../chatbot_ai_user_and_history/user_and_history/{username}/{room}.txt")
     except Exception as e:
-        logger.error(f"Delete room error: {str(e)}")
+        logger.error(f"Delete room error: {e!s}")
 
 # if __name__ == '__main__':
 #     port = int(os.environ.get('PORT', 5000))
