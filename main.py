@@ -72,6 +72,10 @@ def get_rooms(user):
     return rooms
     
 
+@app.route("/health")
+def health():
+    return {"status": "ok"}, 200
+
 @app.route('/')
 def index():
     try:
