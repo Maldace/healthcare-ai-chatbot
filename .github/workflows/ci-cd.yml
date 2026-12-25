@@ -19,24 +19,31 @@ jobs:
         run: python -m py_compile main.py chatbot.py medical_safety.py
 
   cd:
-    needs: ci
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, tunnel-host]
-    env:
-      APP_DIR: D:\chatbot_ai
-      APP_URL: https://chatbot.myragchabotproject.site/
-    steps:
-      - name: Sync repository
-        run: |
-          cd "$APP_DIR"
-          git fetch origin main
-          git reset --hard origin/main
+  needs: ci
+  if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  runs-on: [self-hosted, tunnel-host]
+  defaults:
+    run:
+      shell: powershell
+  env:
+    APP_DIR: D:\chatbot_ai
+    APP_URL: https://chatbot.myragchabotproject.site
+  steps:
+    - name: Sync repository
+      run: |
+        Set-Location $env:APP_DIR
+        git fetch origin main
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        git reset --hard origin/main
+        if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Restart Flask service
-        run: |
-          sudo systemctl restart healthcare-rag.service
-          sudo systemctl is-active healthcare-rag.service
+    - name: Restart Flask service
+      run: |
+        Restart-Service -Name healthcare-rag -ErrorAction Stop
+        Get-Service -Name healthcare-rag
 
-      - name: Verify via Cloudflare Tunnel URL
-        run: |
-          curl -fsS -m 15 "$APP_URL/health" > /dev/null
+    - name: Verify via Cloudflare Tunnel URL
+      run: |
+        Start-Sleep -Seconds 30
+        curl.exe -fsS -m 15 "$env:APP_URL/health"
+        if ($LASTEXITCODE -ne 0) { exit 1 }
