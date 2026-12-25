@@ -23,7 +23,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, tunnel-host]
     env:
-      APP_DIR: D:\chatbot ai
+      APP_DIR: D:\chatbot_ai
       APP_URL: https://chatbot.myragchabotproject.site/
     steps:
       - name: Sync repository
