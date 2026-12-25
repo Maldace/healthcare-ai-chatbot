@@ -27,6 +27,7 @@ jobs:
       APP_URL: https://chatbot.myragchabotproject.site/
     steps:
       - name: Sync repository
+        shell: powershell
         run: |
           cd "$APP_DIR"
           git fetch origin main
