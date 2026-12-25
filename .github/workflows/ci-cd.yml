@@ -1,0 +1,42 @@
+name: CI/CD with Cloudflare Tunnel
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Syntax check
+        run: python -m py_compile main.py chatbot.py medical_safety.py
+
+  cd:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, tunnel-host]
+    env:
+      APP_DIR: /opt/healthcare-rag
+      APP_URL: https://medrag.example.com
+    steps:
+      - name: Sync repository
+        run: |
+          cd "$APP_DIR"
+          git fetch origin main
+          git reset --hard origin/main
+
+      - name: Restart Flask service
+        run: |
+          sudo systemctl restart healthcare-rag.service
+          sudo systemctl is-active healthcare-rag.service
+
+      - name: Verify via Cloudflare Tunnel URL
+        run: |
+          curl -fsS -m 15 "$APP_URL/health" > /dev/null
